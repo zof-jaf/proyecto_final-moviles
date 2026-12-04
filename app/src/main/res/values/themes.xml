@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Tema base de la Activity. La app es 100% Jetpack Compose (Material 3),
+        por lo que este tema solo evita la barra de acción clásica de Android.
+        Se usa un tema de plataforma para no depender de Material Components.
+        El colorScheme real lo define HolocronTheme (ui/theme/Theme.kt).
+    -->
+    <style name="Theme.Holocron" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>

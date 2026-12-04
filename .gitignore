@@ -1,0 +1,14 @@
+﻿*.iml
+.gradle
+build/
+captures/
+externalNativeBuild/
+.cxx/
+local.properties
+*.keystore
+*.key
+*.jks
+*.pk8
+*.pepk
+DS_Store
+Thumbs.db
