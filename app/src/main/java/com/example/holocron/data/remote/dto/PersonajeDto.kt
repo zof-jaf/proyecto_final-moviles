@@ -3,9 +3,8 @@ package com.example.holocron.data.remote.dto
 import com.google.gson.annotations.SerializedName
 
 /**
- * Reflejo exacto del JSON de SWAPI para un personaje.
- * Todos los números se declaran como String porque así llegan ("172", "unknown", "1,358").
- * No contiene el campo id: SWAPI solo envía la url.
+ * Respuesta de SWAPI para un personaje. Los valores numéricos llegan como
+ * texto y el id no viene incluido: se obtiene de la url.
  */
 data class PersonajeDto(
     val name: String,

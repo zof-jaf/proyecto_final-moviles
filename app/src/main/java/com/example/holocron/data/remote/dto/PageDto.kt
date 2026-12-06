@@ -1,8 +1,7 @@
 package com.example.holocron.data.remote.dto
 
 /**
- * Estructura común de todas las respuestas de lista de SWAPI:
- * { count, next, previous, results }
+ * Envoltura de las respuestas paginadas de SWAPI.
  */
 data class PageDto<T>(
     val count: Int,

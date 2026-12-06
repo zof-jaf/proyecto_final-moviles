@@ -1,7 +1,7 @@
 package com.example.holocron.data.model
 
 /**
- * Modelo de dominio de una película, ya ordenable por episodio.
+ * Película lista para mostrarse y ordenarse por episodio.
  */
 data class Pelicula(
     val id: Int,

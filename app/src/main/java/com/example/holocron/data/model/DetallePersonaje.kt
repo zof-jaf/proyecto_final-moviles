@@ -1,8 +1,8 @@
 package com.example.holocron.data.model
 
 /**
- * Modelo de dominio del detalle de un personaje.
- * alturaCm y masaKg son nulos porque SWAPI envía "unknown" / "n/a".
+ * Datos completos de un personaje para la pantalla de detalle.
+ * Los valores desconocidos se normalizan durante el mapeo.
  */
 data class DetallePersonaje(
     val id: Int,

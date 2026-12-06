@@ -4,11 +4,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 /**
- * Única instancia de Retrofit para toda la app (singleton).
+ * Cliente HTTP compartido por toda la aplicación.
  *
- * La BASE_URL termina en "/", como exige SWAPI. Gracias a que aquí se define,
- * cambiar de API (por ejemplo al espejo https://swapi.py4e.com/api/) solo requiere
- * editar esta línea.
+ * La URL base se define aquí: cambiar de entorno o de API solo requiere
+ * actualizar esta constante.
  */
 object RetrofitClient {
     private const val BASE_URL = "https://swapi.dev/api/"

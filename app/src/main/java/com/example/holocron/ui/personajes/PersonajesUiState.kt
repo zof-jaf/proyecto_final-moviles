@@ -3,19 +3,11 @@ package com.example.holocron.ui.personajes
 import com.example.holocron.data.model.Personaje
 
 /**
- * Estado de la pantalla de lista de personajes.
- *
- * Se usa sealed interface para que el compilador obligue a manejar TODOS los estados
- * y no existan "estados imposibles" (p. ej. isLoading=true y hasError=true al mismo tiempo).
- *
- * Estados posibles:
- * - Loading: carga inicial
- * - Success: tiene personajes, hayMas (paginación), cargandoMas y errorPaginacion opcional
- * - Empty: búsqueda sin resultados (consulta guardada para mostrarla)
- * - Error: fallo de red con mensaje amable
+ * Estados posibles de la lista de personajes. La interfaz siempre muestra
+ * exactamente uno de ellos.
  */
 sealed interface PersonajesUiState {
-    object Loading : PersonajesUiState
+    data object Loading : PersonajesUiState
 
     data class Success(
         val personajes: List<Personaje>,

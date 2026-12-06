@@ -8,37 +8,39 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.holocron.HolocronApp
 import com.example.holocron.data.repository.StarWarsRepository
 import com.example.holocron.ui.components.aMensajeUsuario
-import kotlin.Result
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel de la lista de películas.
- *
- * Carga las películas en init. El orden por episodio viene del Repository
- * (obtenerPeliculas() devuelve la lista ya ordenada).
+ * Estado de la lista de películas. El orden por episodio llega resuelto
+ * desde el repositorio.
  */
 class PeliculasViewModel(private val repository: StarWarsRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow<PeliculasUiState>(PeliculasUiState.Loading)
     val uiState: StateFlow<PeliculasUiState> = _uiState.asStateFlow()
 
+    private var cargaJob: Job? = null
+
     init {
-        viewModelScope.launch {
-            val resultado = repository.obtenerPeliculas()
-            _uiState.value = resultado.fold(
-                onSuccess = { peliculas -> PeliculasUiState.Success(peliculas) },
-                onFailure = { error -> PeliculasUiState.Error(error.aMensajeUsuario()) }
-            )
-        }
+        cargar()
     }
 
     fun reintentar() {
+        cargar()
+    }
+
+    private fun cargar() {
+        cargaJob?.cancel()
         _uiState.value = PeliculasUiState.Loading
-        viewModelScope.launch {
+
+        cargaJob = viewModelScope.launch {
             val resultado = repository.obtenerPeliculas()
+            ensureActive()
             _uiState.value = resultado.fold(
                 onSuccess = { peliculas -> PeliculasUiState.Success(peliculas) },
                 onFailure = { error -> PeliculasUiState.Error(error.aMensajeUsuario()) }

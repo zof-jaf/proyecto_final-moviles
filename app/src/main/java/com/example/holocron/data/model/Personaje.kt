@@ -1,7 +1,7 @@
 package com.example.holocron.data.model
 
 /**
- * Modelo de dominio limpio y tipado que usa la app. No depende de Retrofit ni Gson.
+ * Personaje tal como lo muestra la lista.
  */
 data class Personaje(
     val id: Int,

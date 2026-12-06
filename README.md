@@ -1,113 +1,136 @@
 # Holocrón Galáctico
 
-App Android final del curso **Programación para Dispositivos Móviles — Universidad de Caldas** (Taller Práctico Final — Unidades 2 y 3).
+Aplicación Android para explorar personajes y películas del universo Star Wars. Consume la API pública de [SWAPI](https://swapi.dev/api/) y está escrita en Kotlin con Jetpack Compose, siguiendo una arquitectura MVVM en capas.
 
-Consume la **API pública SWAPI** (`https://swapi.dev/api/`) sin autenticación. Arquitectura **Kotlin + Jetpack Compose + MVVM**, capas bien separadas (UI → Datos), estados de UI completos, navegación con parámetros y peticiones concurrentes con coroutines.
+La app permite consultar el listado de personajes con búsqueda y paginación, abrir el detalle de cada personaje con su planeta natal y sus películas, y revisar las seis películas ordenadas por episodio. Todas las pantallas de red incluyen estados de carga, error y reintento; la búsqueda de personajes añade un estado vacío cuando no hay coincidencias.
 
-## Pantallas (4)
+## Pantallas
 
-| # | Pantalla | Endpoint(s) |
-|---|----------|-------------|
-| 1 | **Home** | Título y 2 botones: "Personajes" y "Películas" | — |
-| 2 | **Lista de personajes** | Nombre y género, barra de búsqueda, "Cargar más" (paginación) | `people/?page={n}`, `people/?search={texto}` |
-| 3 | **Detalle de personaje** | Altura, peso, año de nacimiento, género, planeta natal y películas (en paralelo) | `people/{id}/`, `planets/{id}/`, `films/{id}/` |
-| 4 | **Lista de películas** | Episodio, título, director y fecha, ordenadas por episodio | `films/` |
+| Pantalla | Contenido | Datos |
+|----------|-----------|-------|
+| **Inicio** | Título de la app y acceso a Personajes y Películas | — |
+| **Personajes** | Nombre y género, búsqueda por nombre y paginación | `people/?page={n}`, `people/?search={texto}` |
+| **Detalle** | Altura, peso, año de nacimiento, género, planeta natal y películas | `people/{id}/`, `planets/{id}/`, `films/{id}/` |
+| **Películas** | Episodio, título, director y fecha de estreno | `films/` |
 
-Todas las pantallas de red muestran **Loading / Success / Error** (con "Reintentar"); la lista de personajes añade **Empty** cuando una búsqueda no da resultados.
-
-## Arquitectura implementada (sección 4.5 del taller)
+## Arquitectura
 
 ```
 com.example.holocron/
 ├── MainActivity.kt
-├── HolocronApp.kt             (Application + AppContainer)
+├── HolocronApp.kt              (Application)
 ├── di/
-│   └── AppContainer.kt        (DI manual: RetrofitClient → ApiService → Repository)
+│   └── AppContainer.kt         (dependencias compartidas)
 ├── data/
 │   ├── remote/
 │   │   ├── RetrofitClient.kt
 │   │   ├── StarWarsApiService.kt
-│   │   └── dto/               (PageDto, PersonajeDto, PlanetaDto, PeliculaDto)
-│   ├── mapper/                (StarWarsMappers: limpia "unknown"/"1,358", extrae id de URL)
-│   ├── model/                 (Personaje, DetallePersonaje, Pelicula, PaginaPersonajes)
-│   └── repository/            (StarWarsRepository: Result, async/awaitAll en paralelo)
+│   │   └── dto/                (PageDto, PersonajeDto, PlanetaDto, PeliculaDto)
+│   ├── mapper/                 (StarWarsMappers)
+│   ├── model/                  (Personaje, DetallePersonaje, Pelicula, PaginaPersonajes)
+│   └── repository/             (StarWarsRepository)
 └── ui/
-    ├── navigation/            (HolocronNavHost: home, personajes, detalle/{id}, peliculas)
-    ├── home/                  (HomeScreen)
-    ├── personajes/            (PersonajesScreen, PersonajesViewModel, PersonajesUiState)
-    ├── detalle/               (DetalleScreen, DetalleViewModel, DetalleUiState)
-    ├── peliculas/             (PeliculasScreen, PeliculasViewModel, PeliculasUiState)
-    └── components/            (EstadosComunes: LoadingView, ErrorView, EmptyView, aMensajeUsuario)
+    ├── navigation/             (HolocronNavHost)
+    ├── home/                   (HomeScreen)
+    ├── personajes/             (PersonajesScreen, ViewModel y UiState)
+    ├── detalle/                (DetalleScreen, ViewModel y UiState)
+    ├── peliculas/              (PeliculasScreen, ViewModel y UiState)
+    └── components/             (LoadingView, ErrorView, EmptyView)
 ```
 
-Regla de oro cumplida: las dependencias van solo hacia abajo (UI → Datos); ningún archivo de `data/` importa de `ui/`.
+- **UI:** pantallas Compose que observan un `StateFlow` y envían eventos a su ViewModel. No acceden directamente a Retrofit.
+- **Datos:** el repositorio es la única puerta de entrada a la API. Recibe un `StarWarsApiService`, transforma los DTOs en modelos de dominio y devuelve `Result<T>`.
+- **Inyección de dependencias:** `AppContainer` crea una sola vez el cliente HTTP y el repositorio, y los comparte con los ViewModels mediante sus factories.
 
-## Contrato de la API (Parte 2)
+Las dependencias apuntan siempre de la UI hacia los datos. La capa `data/` no conoce ninguna clase de `ui/`.
 
-Observado contra `swapi.dev` (noviembre de 2026):
+## Modelo de datos y API
 
-| Campo de `people` | Tipo en JSON | Tipo en modelo de dominio |
-|-------------------|--------------|---------------------------|
-| name | String | String (nombre) |
-| height | String ("172", "unknown") | Int? (alturaCm) |
-| mass | String ("77", "unknown", "1,358") | Double? (masaKg) |
-| birth_year | String | String (anioNacimiento) |
-| gender | String | String (genero) |
-| homeworld | String (URL) | String (planetaNatal, tras petición) |
-| films | List<String> (URLs) | List<String> (títulos, tras peticiones paralelas) |
-| url | String | Int (id, extraído de la URL) |
+La app usa `https://swapi.dev/api/` sin autenticación. La URL base está centralizada en `RetrofitClient`, de modo que cambiar de entorno es un único cambio.
 
-- `people/?page=9` devuelve `next = null` (última página): la paginación se detiene cuando `next == null`; nunca se usa la posición de lista como id.
-- `people/17/` devuelve HTTP **404**: los ids de SWAPI no son consecutivos; el id se extrae siempre de `url` (`url.trimEnd('/').substringAfterLast('/').toInt()`).
-- `films/` devuelve episodio 4, 5, 6, 1, 2, 3: se ordenan por `episode_id` en el `Repository`, no en el Composable.
+| Campo de `people` | Tipo en JSON | Tratamiento en la app |
+|-------------------|--------------|-----------------------|
+| `name` | String | Nombre del personaje |
+| `height` | String (`"172"`, `"unknown"`) | `Int?`; los valores no numéricos quedan en `null` |
+| `mass` | String (`"77"`, `"1,358"`, `"unknown"`) | `Double?`; se elimina el separador de miles |
+| `birth_year` | String | Se muestra `Desconocido` si el valor no está disponible |
+| `gender` | String (`"male"`, `"female"`, `"n/a"`) | Etiqueta en español o `Desconocido` |
+| `homeworld` | URL | Nombre del planeta, consultado aparte |
+| `films` | Lista de URLs | Títulos de las películas, consultados aparte |
+| `url` | URL | Id numérico del personaje |
 
-API usada: **swapi.dev** (no se usó el espejo; si cayera, cambiaría una sola línea: `BASE_URL` en `RetrofitClient.kt`).
+Decisiones que resuelven particularidades de SWAPI:
 
-## Cómo compilar y ejecutar
+- **Id:** nunca se usa la posición de la lista. Se extrae de `url` con `url.trimEnd('/').substringAfterLast('/').toInt()`.
+- **Paginación:** termina cuando `next` es `null`. La última página disponible es la 9 y no se solicita una página inexistente.
+- **Búsqueda:** se resuelve en el servidor con `?search=`. Si no hay resultados, la interfaz muestra el estado vacío con la consulta realizada.
+- **Orden de películas:** SWAPI devuelve los episodios en el orden 4, 5, 6, 1, 2, 3. El repositorio los ordena por `episode_id` antes de entregarlos.
+- **Detalle concurrente:** el planeta natal y todas las películas se solicitan en paralelo dentro de `coroutineScope`, con `async` y `awaitAll`.
+- **Errores:** el repositorio captura las excepciones de red y HTTP y las devuelve como `Result.failure`. La UI las convierte en mensajes claros; `CancellationException` siempre se relanza.
 
-Requisitos: Android Studio, SDK de Android (compileSdk 37, build-tools 36.0.0, platform android-37), Java 17.
+## Estados y manejo de errores
 
-1. Abre la carpeta del repositorio en Android Studio.
-2. Sincroniza Gradle (`File → Sync Project with Gradle Files`).
-3. Ejecuta en emulador o dispositivo con API 24+ (`app → run`).
+Cada pantalla de red tiene un único estado visible a la vez:
 
-La app se compiló correctamente con Gradle (`assembleDebug`) y se instaló en un emulador Android API 37. `testDebugUnitTest` pasó con 3 pruebas unitarias; `connectedDebugAndroidTest` pasó con la comparación de E6.
+- **Carga:** indicador centrado.
+- **Éxito:** contenido de la pantalla.
+- **Error:** mensaje comprensible y botón **Reintentar**. Se distinguen la falta de conexión, los errores HTTP 404 y los fallos del servidor.
+- **Vacío:** búsqueda sin coincidencias, con la opción **Ver todos** para volver al listado completo.
 
-## Capturas
+La lista de personajes conserva los datos ya cargados si falla una página adicional: el error aparece al final de la lista y el botón **Cargar más** sigue disponible. Si se inicia una búsqueda mientras hay otra solicitud en curso, la anterior se cancela para que una respuesta lenta no sobrescriba el resultado más reciente.
 
-Las cuatro pantallas principales se capturaron en el emulador con datos reales de SWAPI:
+El detalle recuerda el id que ya cargó. Al girar el dispositivo o recomponer la pantalla no se repite la petición, y el botón **Reintentar** fuerza una nueva carga cuando corresponde.
 
-| Inicio | Personajes |
-|---|---|
-| ![Inicio](screenshots/01_home.png) | ![Lista de personajes](screenshots/02_personajes.png) |
+## Cómo ejecutar
 
-| Detalle de Luke | Películas |
-|---|---|
-| ![Detalle de Luke](screenshots/03_detalle_luke.png) | ![Películas ordenadas](screenshots/04_peliculas.png) |
+Requisitos:
 
-## Pruebas de robustez E5–E6
+- Android Studio
+- JDK 17
+- SDK de Android 37 (`compileSdk 37`, `targetSdk 37`)
+- Emulador o dispositivo con Android 7.0 (API 24) o superior
 
-**E5 — Rotación durante la carga:** con la red ralentizada, giré el emulador mientras se cargaba el detalle de Luke. Logcat registró una sola finalización (`Detalle 1 en 1137 ms`), sin repetir la petición.
+1. Abre la carpeta del proyecto en Android Studio.
+2. Sincroniza Gradle desde `File → Sync Project with Gradle Files`.
+3. Ejecuta la configuración `app` en un emulador o dispositivo.
 
-![Detalle de Luke después de rotar](screenshots/E5_rotacion.png)
+También se puede compilar desde la terminal:
 
-**E6 — Peticiones secuenciales y paralelas:** tres mediciones reales de SWAPI en el emulador, con 200 ms de latencia configurada por petición. La primera medición secuencial fue atípicamente alta; las dos siguientes muestran el tiempo estable.
+```bash
+./gradlew assembleDebug
+```
+
+El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. La aplicación se compiló y se probó en un emulador Android API 37 con datos reales de SWAPI.
+
+## Pruebas
+
+**Pruebas unitarias** (`./gradlew testDebugUnitTest`): cuatro pruebas sobre los mappers que cubren la extracción del id desde la URL, la detección de páginas siguientes, la limpieza de `unknown`/`n/a`, la conversión de masa con separador de miles y la traducción de los valores de género.
+
+**Pruebas de instrumentación** (`./gradlew connectedDebugAndroidTest`): verifican que el detalle de Luke incluye su planeta (Tatooine) y sus cuatro películas, y comparan el tiempo de las peticiones secuenciales con las paralelas.
+
+Mediciones obtenidas en el emulador, con 200 ms de latencia configurada por petición:
 
 | Intento | Secuencial | Paralelo |
-|---|---:|---:|
+|---------|-----------:|---------:|
 | 1 | 1819 ms | 251 ms |
 | 2 | 473 ms | 261 ms |
 | 3 | 492 ms | 234 ms |
 | **Promedio** | **928 ms** | **248 ms** |
 
-![Detalle de Luke usado en la medición E6](screenshots/E6_detalle_luke.png)
+La primera medición secuencial fue atípicamente alta; los dos intentos siguientes muestran el tiempo estable. En la prueba de rotación, el detalle de Luke se completó una sola vez y la pantalla conservó el resultado después de girar el emulador.
 
-## Entregables
+## Capturas
 
-- `app/src/main/java/com/example/holocron/...` — código fuente (estructura de la sección 4.5).
-- `README.md` — esta guía, contrato de la API, capturas de las 4 pantallas.
-- `screenshots/` — capturas de las pantallas y escenarios.
+Las capturas se tomaron en el emulador con datos reales de SWAPI.
 
-## Video de entrega
+| Inicio | Personajes |
+|--------|------------|
+| ![Inicio](screenshots/01_home.png) | ![Lista de personajes](screenshots/02_personajes.png) |
 
-Video corto (máx. 3 minutos): Home → Personajes → buscar "sky" → Cargar más → Detalle de Luke (Tatooine + 4 películas) → Volver → Películas (orden 1→6) → modo avión → Error → reactivar red → Reintentar → Success.
+| Detalle de Luke | Películas |
+|-----------------|-----------|
+| ![Detalle de Luke](screenshots/03_detalle_luke.png) | ![Películas ordenadas](screenshots/04_peliculas.png) |
+
+| Búsqueda sin resultados | Sin conexión | Error al paginar |
+|-------------------------|--------------|------------------|
+| ![Búsqueda sin resultados](screenshots/05_busqueda_sin_resultados.png) | ![Sin conexión](screenshots/06_sin_conexion.png) | ![Error al paginar](screenshots/07_error_al_paginar.png) |

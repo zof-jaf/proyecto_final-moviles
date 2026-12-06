@@ -9,10 +9,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
- * Contrato de la API SWAPI. Solo declara endpoints con @GET, @Path y @Query como
- * funciones suspend. No maneja errores ni transforma datos.
- *
- * Todas las rutas llevan barra final "/" tal como las expone SWAPI.
+ * Endpoints públicos de SWAPI usados por la aplicación.
  */
 interface StarWarsApiService {
 

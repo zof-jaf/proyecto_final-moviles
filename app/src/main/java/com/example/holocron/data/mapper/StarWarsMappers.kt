@@ -1,77 +1,74 @@
 package com.example.holocron.data.mapper
 
-import com.example.holocron.data.remote.dto.PageDto
-import com.example.holocron.data.remote.dto.PeliculaDto
-import com.example.holocron.data.remote.dto.PersonajeDto
 import com.example.holocron.data.model.DetallePersonaje
 import com.example.holocron.data.model.PaginaPersonajes
 import com.example.holocron.data.model.Pelicula
 import com.example.holocron.data.model.Personaje
+import com.example.holocron.data.remote.dto.PageDto
+import com.example.holocron.data.remote.dto.PeliculaDto
+import com.example.holocron.data.remote.dto.PersonajeDto
+
+private const val DESCONOCIDO = "Desconocido"
 
 /**
- * Extrae el id numérico de una URL de SWAPI.
- * Ejemplo: "https://swapi.dev/api/people/1/" -> 1
+ * Extrae el id numérico de una URL de SWAPI:
+ * "https://swapi.dev/api/people/1/" -> 1
  */
 fun String.idDesdeUrl(): Int = trimEnd('/').substringAfterLast('/').toInt()
 
 /**
- * Convierte un número "sucio" de SWAPI a Double?.
- * Quita la coma de miles ("1,358" -> 1358.0) y devuelve null para "unknown" / "n/a".
+ * Convierte un número enviado como texto por SWAPI. Quita el separador de miles
+ * y devuelve null cuando el valor no es numérico ("unknown", "n/a").
  */
-fun String.aDoubleONull(): Double? = replace(",", "").toDoubleOrNull()
+fun String.aDoubleONull(): Double? = trim().replace(",", "").toDoubleOrNull()
 
 /**
- * Limpieza de "unknown" / "n/a" a null para textos que representan cantidades.
+ * Normaliza textos que SWAPI usa para indicar ausencia de dato.
  */
-fun String.aTextoONull(): String? = when (trim().lowercase()) {
-    "unknown", "n/a", "" -> null
-    else -> this
+fun String.aTextoONull(): String? {
+    val texto = trim()
+    return texto.takeUnless {
+        it.isEmpty() || it.equals("unknown", ignoreCase = true) || it.equals("n/a", ignoreCase = true)
+    }
 }
 
 /**
- * Convierte PersonajeDto -> Personaje (modelo de dominio). Extrae el id de la url.
+ * Traduce los valores de género de SWAPI a etiquetas en español.
  */
-fun PersonajeDto.toPersonaje(): Personaje =
-    Personaje(
-        id = url.idDesdeUrl(),
-        nombre = name,
-        genero = gender
-    )
+fun String.aGeneroLegible(): String = when (trim().lowercase()) {
+    "male" -> "Masculino"
+    "female" -> "Femenino"
+    "hermaphrodite" -> "Hermafrodita"
+    "none" -> "Sin género"
+    else -> aTextoONull() ?: DESCONOCIDO
+}
 
-/**
- * Convierte PageDto<PersonajeDto> -> PaginaPersonajes.
- * hayMas = next != null (página inexistente devuelve 404, por eso no se pide más cuando next es null).
- */
-fun PageDto<PersonajeDto>.toPaginaPersonajes(): PaginaPersonajes =
-    PaginaPersonajes(
-        personajes = results.map { it.toPersonaje() },
-        hayMas = next != null
-    )
+fun PersonajeDto.toPersonaje(): Personaje = Personaje(
+    id = url.idDesdeUrl(),
+    nombre = name,
+    genero = gender.aGeneroLegible()
+)
 
-/**
- * Convierte PersonajeDto + planeta + títulos de películas -> DetallePersonaje.
- * La limpieza de altura/masa ocurre aquí, en el mapper (nunca en el Composable).
- */
-fun PersonajeDto.toDetalle(planeta: String, peliculas: List<String>): DetallePersonaje =
-    DetallePersonaje(
-        id = url.idDesdeUrl(),
-        nombre = name,
-        alturaCm = height.aTextoONull()?.toIntOrNull(),
-        masaKg = mass.aDoubleONull(),
-        anioNacimiento = birthYear,
-        genero = gender,
-        planetaNatal = planeta,
-        peliculas = peliculas
-    )
+fun PageDto<PersonajeDto>.toPaginaPersonajes(): PaginaPersonajes = PaginaPersonajes(
+    personajes = results.map { it.toPersonaje() },
+    hayMas = next != null
+)
 
-/**
- * Convierte PeliculaDto -> Pelicula (modelo de dominio). Extrae el id de la url.
- */
-fun PeliculaDto.toPelicula(): Pelicula =
-    Pelicula(
-        id = url.idDesdeUrl(),
-        episodio = episodeId,
-        titulo = title,
-        director = director,
-        fechaEstreno = releaseDate
-    )
+fun PersonajeDto.toDetalle(planeta: String, peliculas: List<String>): DetallePersonaje = DetallePersonaje(
+    id = url.idDesdeUrl(),
+    nombre = name,
+    alturaCm = height.aTextoONull()?.toIntOrNull(),
+    masaKg = mass.aDoubleONull(),
+    anioNacimiento = birthYear.aTextoONull() ?: DESCONOCIDO,
+    genero = gender.aGeneroLegible(),
+    planetaNatal = planeta,
+    peliculas = peliculas
+)
+
+fun PeliculaDto.toPelicula(): Pelicula = Pelicula(
+    id = url.idDesdeUrl(),
+    episodio = episodeId,
+    titulo = title,
+    director = director,
+    fechaEstreno = releaseDate
+)
